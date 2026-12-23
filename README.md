@@ -56,8 +56,8 @@ FACEFUSION_DIR=~/src/facefusion ./run-live.sh --source face.jpg --out-host <came
 - `animate_test.py photo driving.mp4 out.mp4`: offline test of the animate mode.
 - `stop-live.sh`: stops the bridge and the sender (anchored patterns, never a broad `pkill`).
 
-Environment: `FACEFUSION_DIR`, `CAM_HOST` (camera machine: ssh target and default `--out-host`; `mode.sh`, `view-remote.sh` and the bridge
-require it or `--out-host`),
+Environment: `FACEFUSION_DIR`, `CAM_HOST` (camera machine: ssh target and default `--out-host`; required by `mode.sh` and
+`view-remote.sh`; the bridge takes it or `--out-host`),
 `BRIDGE_HOST` (GPU machine, used by `send-cam.sh` when no host is given as an argument; there is no default), `LIVE_DIR`
 (log, snapshot and recalibration flag, default `~/scratch/deepfake-direct`), `CURL_LIMIT` (optional rate cap for
 FaceFusion's model downloads, e.g. `3M`).
