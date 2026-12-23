@@ -1,8 +1,8 @@
 # deepfake-live
 
-Real-time face swap for a webcam over the network: the camera runs on one machine (a laptop), the GPU on another
-(a desktop with an RTX card), and the swapped stream comes back to the laptop (OBS or ffplay). No sudo, no
-v4l2loopback. Engine: [FaceFusion](https://github.com/facefusion/facefusion), unmodified.
+Live webcam face swap for people whose camera and GPU are in two Linux machines: the camera machine (a laptop)
+streams to a machine with an NVIDIA card, and the swapped video comes back to it (OBS or ffplay). No sudo, no
+v4l2loopback. Engine: [FaceFusion](https://github.com/facefusion/facefusion), its files unmodified.
 
 ```
 camera machine: C920 --H.264 (NUT) over TCP--> GPU machine:5101 (bridge.py + FaceFusion) --H.264 over UDP--> camera machine:6000
@@ -21,17 +21,32 @@ camera machine: C920 --H.264 (NUT) over TCP--> GPU machine:5101 (bridge.py + Fac
   else on the machine's Tailscale IP, else on every interface: then open 5101/tcp on the GPU machine to the camera
   machine only (the stream is not authenticated). The camera machine receives the result on 6000/udp.
 
+## Install
+
+```bash
+git clone https://github.com/emoubarak/deepfake-live.git
+```
+
+Clone it on the GPU machine, next to a working FaceFusion install. The camera machine needs a copy of `send-cam.sh`.
+
 ## Usage
 
+On the GPU machine, then on the camera machine:
+
+```bash
+FACEFUSION_DIR=~/src/facefusion ./run-live.sh --source face.jpg --out-host <camera-host>
+./send-cam.sh <gpu-host>
+```
+
 - `run-live.sh --source face.jpg [--model hyperswap_1c_256] [--weight 1.0] [--mouth real] [--enhancer gfpgan_1.4]
-  [--expression 80] [--pixel-boost 512x512] [--provider tensorrt] [--out-host laptop] [--in-port 5101]
+  [--expression 80] [--pixel-boost 512x512] [--provider tensorrt] [--out-host <camera-host>] [--in-port 5101]
   [--out-port 6000]`: on the GPU machine (the bridge). Metrics printed every 5 s. `./run-live.sh --help` lists every
   option.
 - `send-cam.sh [bridge_host] [port]`: on the camera machine, or from the GPU machine with
   `ssh <camera-host> timeout 7200 bash -s -- <bridge-host> < send-cam.sh` (the form `stop-live.sh` stops). Finds the
   camera by name (`CAM_NAME`, `C920` by default), sets a manual exposure (`CAM_EXPOSURE`, `CAM_GAIN`).
   `CAM_CODEC=mjpeg` sends raw MJPEG (~100 Mbit/s): start the bridge with `--in-format mjpeg`.
-- `view-on-surface.sh`: opens an ffplay window on the camera machine (`CAM_HOST`; GNOME on Wayland, it uses the
+- `view-remote.sh`: from the GPU machine, opens an ffplay window on the camera machine (`CAM_HOST`; GNOME on Wayland, it uses the
   Xwayland auth file). In OBS: Sources > + > Media Source, untick Local File, Input `udp://0.0.0.0:6000`.
 - `obs_ws.py`: drives OBS through its websocket (source settings, a screenshot to check); needs the `websockets`
   package and reads OBS's websocket config from `~/.config/obs-studio`.
@@ -41,15 +56,15 @@ camera machine: C920 --H.264 (NUT) over TCP--> GPU machine:5101 (bridge.py + Fac
 - `animate_test.py photo driving.mp4 out.mp4`: offline test of the animate mode.
 - `stop-live.sh`: stops the bridge and the sender (anchored patterns, never a broad `pkill`).
 
-Environment: `FACEFUSION_DIR`, `CAM_HOST` (camera machine: ssh target and default `--out-host`, default `surface`),
+Environment: `FACEFUSION_DIR`, `CAM_HOST` (camera machine: ssh target and default `--out-host`; `mode.sh`, `view-remote.sh` and the bridge
+require it or `--out-host`),
 `BRIDGE_HOST` (GPU machine, used by `send-cam.sh` when no host is given as an argument; there is no default), `LIVE_DIR`
 (log, snapshot and recalibration flag, default `~/scratch/deepfake-direct`), `CURL_LIMIT` (optional rate cap for
 FaceFusion's model downloads, e.g. `3M`).
 
-Optional GPU arbiter: if `EGPU` points to one, or an `egpu` command is on the PATH, `run-live.sh` runs the bridge as
-`egpu avec gpu --raison deepfake-live --calme 20s -- <bridge>`, so a machine that shares its GPU with a local LLM
-server waits for running requests, unloads the model, and puts it back when the bridge stops. `EGPU=` (empty)
-disables it; without it, the bridge simply starts.
+Optional GPU arbiter: if `EGPU` points to one, or an `egpu` command is on the PATH, `run-live.sh` starts the bridge
+through it, so that a machine sharing its GPU with a local LLM server can free the card first (the expected arguments
+are in `run-live.sh`). `EGPU=` (empty) disables it.
 
 ## Measurements (RTX 3080 20 GB, C920 1280x720, hyperswap_1c_256, weight 1.0)
 
@@ -81,6 +96,20 @@ first 15 frames with a face; size and position locked to the photo (otherwise th
 - The C920 opens only once: if OBS holds it, the sender fails ("Device or resource busy").
 - If a `tailscale serve` rule already relays port 5101, binding 0.0.0.0 fails ("Address already in use"): the
   bridge listens on the Tailscale IP or the address given with `--in-host`.
+
+## Design choices
+
+- PyAV encodes and decodes inside the bridge process: raw-frame pipes to ffmpeg added 60 ms each.
+- The bridge keeps only the latest camera frame and skips frames beyond `--max-inflight`, so latency stays bounded.
+- Frames leave in capture order, and each carries its capture time in the pts, which makes latency measurable.
+- `ff_speedups.py` patches FaceFusion in memory. It depends on FaceFusion's internal functions and can break with an
+  update.
+
+## Limits
+
+- The video stream is neither encrypted nor authenticated: private networks only.
+- No automated tests. `animate_test.py` is a manual check that needs the GPU and FaceFusion's models.
+- The figures above were measured on one setup.
 
 ## License
 

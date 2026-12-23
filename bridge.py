@@ -55,7 +55,7 @@ parser.add_argument('--provider', default='cuda', choices=['cuda', 'tensorrt'], 
 parser.add_argument('--fps', type=int, default=30)
 parser.add_argument('--in-port', type=int, default=5101)
 parser.add_argument('--in-host', default='', help='listen address (default: this machine\'s Tailscale IP if any, else every interface: open 5101/tcp to the camera machine only)')
-parser.add_argument('--out-host', default=os.environ.get('CAM_HOST', 'surface'), help='camera machine that receives the swapped stream (default: $CAM_HOST or surface)')
+parser.add_argument('--out-host', default=os.environ.get('CAM_HOST'), help='camera machine that receives the swapped stream (default: $CAM_HOST; required)')
 parser.add_argument('--out-port', type=int, default=6000)
 parser.add_argument('--threads', type=int, default=4)
 parser.add_argument('--max-inflight', type=int, default=4, help='maximum number of frames being computed (bounds latency)')
@@ -63,6 +63,8 @@ parser.add_argument('--bitrate', type=int, default=6_000_000)
 parser.add_argument('--snapshot', default=os.path.join(LIVE_DIR, 'live-snap.jpg'), help='last output frame, rewritten now and then (default: $LIVE_DIR/live-snap.jpg)')
 parser.add_argument('--seconds', type=float, default=0, help='automatic stop (0 = never)')
 opts = parser.parse_args()
+if not opts.out_host:
+    parser.error('camera host missing: pass --out-host or set CAM_HOST')
 
 
 def tailscale_ip() -> str:
