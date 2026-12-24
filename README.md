@@ -11,6 +11,22 @@ camera machine: C920 --H.264 (NUT) over TCP--> GPU machine:5101 (bridge.py + Fac
 > **Consent.** Use a generated face (for example from thispersondoesnotexist.com) or the face of a person who agreed
 > to it. Do not use this to impersonate someone, to deceive, or to harass. You are responsible for how you use it.
 
+## Scope
+
+- Owns: streaming the webcam to the GPU machine, running FaceFusion on each frame and sending the video back.
+- Does not: include face swap models, create a virtual webcam, encrypt or authenticate the stream, or check that the person agreed.
+- Works with TensorRT if installed and `--provider tensorrt` is passed. The default is CUDA.
+- Works with a GPU arbiter if `EGPU` or an `egpu` command exists. Without it, the bridge starts directly.
+- Works with OBS or ffplay to show the result.
+
+## Data sources
+
+External pages checked 2026-12-24.
+
+- Video: your webcam.
+- Face photo and animation input: local files.
+- Code and models: [FaceFusion](https://github.com/facefusion/facefusion), which downloads its models. It is under an [OpenRAIL-AS license](https://raw.githubusercontent.com/facefusion/facefusion/master/LICENSE.md) with its own conditions of use.
+
 ## Requirements
 
 - GPU machine: NVIDIA GPU, a FaceFusion checkout with its `.venv` (`FACEFUSION_DIR`, default
